@@ -1,0 +1,13 @@
+# Build outputs and makepkg work directories
+/pkg/
+/src/
+*.pkg.tar.zst
+*.pkg.tar.xz
+*.src.tar.gz
+*.deb
+
+# Editor / OS noise
+*.swp
+*.swo
+*~
+.DS_Store
