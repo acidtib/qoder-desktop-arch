@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
 # Commit PKGBUILD/.SRCINFO changes to an automation branch and open a PR.
-# Usage: scripts/open-update-pr.sh <new-version> <old-version>
+# Usage: scripts/open-update-pr.sh <new-version> <previous-version>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 new_version="${1:?missing new version}"
 old_version="${2:-unknown}"
-branch="automated/update-${new_version}"
 base="${BASE_BRANCH:-main}"
+
+pkgver="$(sed -nE 's/^pkgver=(.*)$/\1/p' PKGBUILD | head -n1)"
+pkgrel="$(sed -nE 's/^pkgrel=(.*)$/\1/p' PKGBUILD | head -n1)"
+if [[ "$new_version" != "$pkgver" ]]; then
+  echo "error: PKGBUILD pkgver ${pkgver} does not match ${new_version}" >&2
+  exit 1
+fi
+branch="automated/update-${pkgver}-${pkgrel}"
 
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -18,7 +25,21 @@ if git diff --cached --quiet; then
   exit 1
 fi
 
-git commit -q -m "Update qoder-desktop-bin to ${new_version}"
+if [[ "$pkgver" == "$old_version" ]]; then
+  commit_msg="Refresh qoder-desktop ${pkgver} (pkgrel ${pkgrel})"
+  title="Refresh Qoder Desktop ${pkgver} package (pkgrel ${pkgrel})"
+  summary="Automated refresh for Qoder Desktop ${pkgver}. Upstream rebuilt the same version."
+  change_lines="- PKGBUILD: pkgrel bumped to ${pkgrel}, deb sha256 and ETag updated
+- .SRCINFO: regenerated"
+else
+  commit_msg="Update qoder-desktop to ${pkgver}"
+  title="Update Qoder Desktop to ${pkgver}"
+  summary="Automated update for Qoder Desktop ${pkgver} (was ${old_version})."
+  change_lines="- PKGBUILD: pkgver set to ${pkgver}, pkgrel 1, deb sha256 and ETag updated
+- .SRCINFO: regenerated"
+fi
+
+git commit -q -m "$commit_msg"
 git push --force origin "HEAD:refs/heads/${branch}"
 
 existing="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
@@ -28,13 +49,12 @@ if [[ -n "$existing" ]]; then
   exit 0
 fi
 
-url="https://download.qoder.com/qoder-app/releases/${new_version}/Qoder-linux-amd64.deb"
+url="https://download.qoder.com/qoder-app/releases/${pkgver}/Qoder-linux-amd64.deb"
 body="$(cat <<EOF
-Automated update for Qoder Desktop ${new_version} (was ${old_version}).
+${summary}
 
 Changes:
-- PKGBUILD: pkgver and deb sha256 updated, pkgrel reset to 1
-- .SRCINFO: regenerated
+${change_lines}
 
 Upstream file: ${url}
 
@@ -48,4 +68,4 @@ EOF
 )"
 
 gh pr create --base "$base" --head "$branch" \
-  --title "Update Qoder Desktop to ${new_version}" --body "$body"
+  --title "$title" --body "$body"

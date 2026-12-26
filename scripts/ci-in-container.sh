@@ -18,7 +18,8 @@ pacman -S --needed --noconfirm namcap desktop-file-utils > /tmp/pacman-tools.log
 echo "==> Building package"
 su builder -s /bin/bash -c "cd '$REPO_DIR' && HOME=/home/builder bash scripts/build-package.sh"
 
-pkgfile="$(ls -t "$REPO_DIR"/qoder-desktop-bin-*.pkg.tar.zst 2>/dev/null | head -n1 || true)"
+pkgname="$(sed -nE 's/^pkgname=(.*)$/\1/p' "$REPO_DIR/PKGBUILD" | head -n1)"
+pkgfile="$(ls -t "$REPO_DIR/${pkgname}-"*.pkg.tar.zst 2>/dev/null | head -n1 || true)"
 if [[ -z "$pkgfile" ]]; then
   echo "error: no built package" >&2
   exit 1

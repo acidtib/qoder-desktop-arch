@@ -22,7 +22,9 @@ jobs:
     outputs:
       update_available: ${{ steps.check.outputs.update_available }}
       current: ${{ steps.check.outputs.current }}
+      current_pkgrel: ${{ steps.check.outputs.current_pkgrel }}
       latest: ${{ steps.check.outputs.latest }}
+      change_type: ${{ steps.check.outputs.change_type }}
       pr_exists: ${{ steps.pr.outputs.pr_exists }}
     steps:
       - uses: actions/checkout@v7
@@ -36,8 +38,15 @@ jobs:
         if: steps.check.outputs.update_available == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.check.outputs.latest }}
+          CHANGE_TYPE: ${{ steps.check.outputs.change_type }}
+          CURRENT_PKGREL: ${{ steps.check.outputs.current_pkgrel }}
         run: |
-          branch="automated/update-${{ steps.check.outputs.latest }}"
+          next_pkgrel=1
+          if [[ "${CHANGE_TYPE}" == "repackage" && "${CURRENT_PKGREL}" =~ ^[0-9]+$ ]]; then
+            next_pkgrel=$((CURRENT_PKGREL + 1))
+          fi
+          branch="automated/update-${LATEST}-${next_pkgrel}"
           if gh pr list --repo "${{ github.repository }}" --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
             echo "pr_exists=true" >> "$GITHUB_OUTPUT"
             echo "Open PR for ${branch} already exists, skipping."
