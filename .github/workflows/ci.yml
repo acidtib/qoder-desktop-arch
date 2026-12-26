@@ -11,10 +11,10 @@ permissions:
 jobs:
   build:
     name: Build and validate package
-    runs-on: sengi-basic-4-ubuntu-2404
+    runs-on: sengi-basic-2-ubuntu-2404
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Fetch upstream source
         run: ./scripts/fetch-source.sh

@@ -25,7 +25,7 @@ jobs:
       latest: ${{ steps.check.outputs.latest }}
       pr_exists: ${{ steps.pr.outputs.pr_exists }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Check latest version
         id: check
@@ -49,13 +49,13 @@ jobs:
     name: Open update PR
     needs: check
     if: needs.check.outputs.update_available == 'true' && needs.check.outputs.pr_exists != 'true'
-    runs-on: sengi-basic-4-ubuntu-2404
+    runs-on: sengi-basic-2-ubuntu-2404
     timeout-minutes: 90
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Update PKGBUILD and fetch source
         run: ./scripts/update-pkgbuild.sh "${{ needs.check.outputs.latest }}"

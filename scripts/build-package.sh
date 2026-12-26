@@ -55,3 +55,5 @@ if ! grep -qF 'usr/bin/qoder -> /opt/Qoder/qoder' "$list"; then
   echo "error: missing /usr/bin/qoder symlink" >&2
   exit 1
 fi
+
+rm -rf src pkg
