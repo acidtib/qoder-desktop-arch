@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and validate package
+    runs-on: sengi-basic-2-ubuntu-2404
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch upstream source
+        run: ./scripts/fetch-source.sh
+
+      - name: Build and validate in Arch Linux container
+        run: ./scripts/run-arch-ci.sh
+
+      - name: Check .SRCINFO is in sync
+        run: git diff --exit-code -- .SRCINFO

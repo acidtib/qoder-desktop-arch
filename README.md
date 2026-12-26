@@ -1,7 +1,7 @@
 # qoder-desktop-arch
 
 Arch Linux packaging for Qoder Desktop, the agent app from qoder.com. It
-repackages the official `.deb` as `qoder-desktop-bin`.
+repackages the official `.deb` as `qoder-desktop`.
 
 Qoder Desktop is a different product from Qoder IDE. The AUR `qoder` package is
 the old, unmaintained IDE package. Installing the Desktop `.deb` with debtap
@@ -10,7 +10,7 @@ This package uses a separate name and declares the conflicts itself.
 
 ## Package
 
-- Name: `qoder-desktop-bin`
+- Name: `qoder-desktop`
 - Source: official `Qoder-linux-amd64.deb`, pinned to a versioned URL
 - Installed to `/opt/Qoder` with the bundled Electron runtime
 - Conflicts: `qoder`, `qoder-bin`, `qoder-agent`
@@ -26,7 +26,7 @@ sudo pacman -S --needed base-devel
 git clone https://github.com/acidtib/qoder-desktop-arch.git
 cd qoder-desktop-arch
 makepkg -s
-sudo pacman -U qoder-desktop-bin-*.pkg.tar.zst
+sudo pacman -U qoder-desktop-*.pkg.tar.zst
 ```
 
 Remove an old debtap package first if it is still installed:
@@ -38,7 +38,7 @@ sudo pacman -Rns qoder
 Uninstall:
 
 ```bash
-sudo pacman -Rns qoder-desktop-bin
+sudo pacman -Rns qoder-desktop
 ```
 
 User settings in `~/.config/com.qoder.app.stable` and `~/.qoder` are left alone.
@@ -63,14 +63,16 @@ Workflows use Sengi runners (Basic).
 
 - `update.yml` checks upstream every 4 hours and on manual dispatch. If there is
   a new version it updates `PKGBUILD`, builds and validates the package in an
-  `archlinux:base-devel` container, then opens a pull request.
+  `archlinux:base-devel` container, then opens a pull request. A rebuilt deb
+  with the same version is detected by ETag and bumps `pkgrel` instead.
 - `ci.yml` builds and validates on push and pull request.
 
 Scripts:
 
-- `scripts/check-update.sh` compares the latest upstream version with `pkgver`
+- `scripts/check-update.sh` compares the latest upstream version and ETag with PKGBUILD
 - `scripts/fetch-source.sh` downloads the deb for the current `pkgver` and checks its sha256
-- `scripts/update-pkgbuild.sh <version>` downloads that version and updates `PKGBUILD`
+- `scripts/update-pkgbuild.sh <version>` downloads that version and updates PKGBUILD
+  (same version with new bytes bumps `pkgrel`)
 - `scripts/run-arch-ci.sh` builds and validates in a clean Arch container
 
 Local update:
@@ -79,7 +81,7 @@ Local update:
 ./scripts/update-pkgbuild.sh 0.6.13
 ./scripts/run-arch-ci.sh
 git add PKGBUILD .SRCINFO
-git commit -m "Update qoder-desktop-bin to 0.6.13"
+git commit -m "Update qoder-desktop to 0.6.13"
 ```
 
 `run-arch-ci.sh` needs Docker or Podman.

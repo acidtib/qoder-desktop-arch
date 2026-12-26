@@ -1,6 +1,6 @@
 # Maintainer: acidtib <acidtib@proton.me>
 
-pkgname=qoder-desktop-bin
+pkgname=qoder-desktop
 _pkgname=Qoder
 pkgver=0.6.12
 pkgrel=1
@@ -55,13 +55,15 @@ conflicts=(
 options=('!strip' '!debug' '!emptydirs')
 source=(
   'LICENSE.qoder'
-  "${pkgname}-${pkgver}-amd64.deb::https://download.qoder.com/qoder-app/releases/${pkgver}/${_pkgname}-linux-amd64.deb"
+  "${pkgname}-${pkgver}-${pkgrel}-amd64.deb::https://download.qoder.com/qoder-app/releases/${pkgver}/${_pkgname}-linux-amd64.deb"
 )
-noextract=("${pkgname}-${pkgver}-amd64.deb")
+noextract=("${pkgname}-${pkgver}-${pkgrel}-amd64.deb")
 sha256sums=(
   'd185526b26c5dd44e1e9cb9338d103ef41ecb23d69dda8fddd7b41a04200a3cd'
   'b76701ee605cf56cc6cbfcd712c8ee3864eb1f44bdda2f399a1751af0f0d22a6'
 )
+# ETag of the pinned deb, used to detect same-version rebuilds.
+_deb_etag='2937DCA064E8EA2DE6887E2C24530F04'
 
 prepare() {
   local _extract="${srcdir}/extract"
@@ -69,7 +71,7 @@ prepare() {
   rm -rf "${_extract}"
   mkdir -p "${_extract}/ar" "${_extract}/control" "${_extract}/root"
 
-  bsdtar -xf "${srcdir}/${pkgname}-${pkgver}-amd64.deb" -C "${_extract}/ar"
+  bsdtar -xf "${srcdir}/${pkgname}-${pkgver}-${pkgrel}-amd64.deb" -C "${_extract}/ar"
   bsdtar -xf "${_extract}"/ar/control.tar.* -C "${_extract}/control"
   bsdtar -xf "${_extract}"/ar/data.tar.* -C "${_extract}/root"
 

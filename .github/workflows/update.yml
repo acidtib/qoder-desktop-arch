@@ -1,0 +1,104 @@
+name: Update upstream package
+
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: upstream-update
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check upstream release
+    runs-on: sengi-basic-2-ubuntu-2404
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      update_available: ${{ steps.check.outputs.update_available }}
+      current: ${{ steps.check.outputs.current }}
+      current_pkgrel: ${{ steps.check.outputs.current_pkgrel }}
+      latest: ${{ steps.check.outputs.latest }}
+      change_type: ${{ steps.check.outputs.change_type }}
+      pr_exists: ${{ steps.pr.outputs.pr_exists }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check latest version
+        id: check
+        run: ./scripts/check-update.sh
+
+      - name: Check for an open update PR
+        id: pr
+        if: steps.check.outputs.update_available == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.check.outputs.latest }}
+          CHANGE_TYPE: ${{ steps.check.outputs.change_type }}
+          CURRENT_PKGREL: ${{ steps.check.outputs.current_pkgrel }}
+        run: |
+          next_pkgrel=1
+          if [[ "${CHANGE_TYPE}" == "repackage" && "${CURRENT_PKGREL}" =~ ^[0-9]+$ ]]; then
+            next_pkgrel=$((CURRENT_PKGREL + 1))
+          fi
+          branch="automated/update-${LATEST}-${next_pkgrel}"
+          if gh pr list --repo "${{ github.repository }}" --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "pr_exists=true" >> "$GITHUB_OUTPUT"
+            echo "Open PR for ${branch} already exists, skipping."
+          else
+            echo "pr_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  update:
+    name: Open update PR
+    needs: check
+    if: needs.check.outputs.update_available == 'true' && needs.check.outputs.pr_exists != 'true'
+    runs-on: sengi-basic-2-ubuntu-2404
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Update PKGBUILD and fetch source
+        env:
+          LATEST: ${{ needs.check.outputs.latest }}
+        run: ./scripts/update-pkgbuild.sh "$LATEST"
+
+      - name: Check if PKGBUILD changed
+        id: changed
+        run: |
+          if git diff --quiet -- PKGBUILD; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "PKGBUILD unchanged (same checksum); skipping build and PR."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and validate in Arch Linux container
+        if: steps.changed.outputs.changed == 'true'
+        run: ./scripts/run-arch-ci.sh
+
+      - name: Check package files changed
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          if git diff --quiet -- .SRCINFO; then
+            echo ".SRCINFO was not regenerated"
+            exit 1
+          fi
+          git status --short
+
+      - name: Commit and open PR
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          LATEST: ${{ needs.check.outputs.latest }}
+          CURRENT: ${{ needs.check.outputs.current }}
+        run: ./scripts/open-update-pr.sh "$LATEST" "$CURRENT"
