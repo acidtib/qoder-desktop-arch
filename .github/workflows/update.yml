@@ -1,0 +1,82 @@
+name: Update upstream package
+
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: upstream-update
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check upstream release
+    runs-on: sengi-basic-2-ubuntu-2404
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      update_available: ${{ steps.check.outputs.update_available }}
+      current: ${{ steps.check.outputs.current }}
+      latest: ${{ steps.check.outputs.latest }}
+      pr_exists: ${{ steps.pr.outputs.pr_exists }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check latest version
+        id: check
+        run: ./scripts/check-update.sh
+
+      - name: Check for an open update PR
+        id: pr
+        if: steps.check.outputs.update_available == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="automated/update-${{ steps.check.outputs.latest }}"
+          if gh pr list --repo "${{ github.repository }}" --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "pr_exists=true" >> "$GITHUB_OUTPUT"
+            echo "Open PR for ${branch} already exists, skipping."
+          else
+            echo "pr_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  update:
+    name: Open update PR
+    needs: check
+    if: needs.check.outputs.update_available == 'true' && needs.check.outputs.pr_exists != 'true'
+    runs-on: sengi-basic-4-ubuntu-2404
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Update PKGBUILD and fetch source
+        run: ./scripts/update-pkgbuild.sh "${{ needs.check.outputs.latest }}"
+
+      - name: Build and validate in Arch Linux container
+        run: ./scripts/run-arch-ci.sh
+
+      - name: Check package files changed
+        run: |
+          if git diff --quiet -- PKGBUILD; then
+            echo "PKGBUILD was not updated"
+            exit 1
+          fi
+          if git diff --quiet -- .SRCINFO; then
+            echo ".SRCINFO was not regenerated"
+            exit 1
+          fi
+          git status --short
+
+      - name: Commit and open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: ./scripts/open-update-pr.sh "${{ needs.check.outputs.latest }}" "${{ needs.check.outputs.current }}"

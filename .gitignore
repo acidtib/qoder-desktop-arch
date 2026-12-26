@@ -11,3 +11,7 @@
 *.swo
 *~
 .DS_Store
+
+# Local caches and partial downloads
+.cache/
+*.part.*

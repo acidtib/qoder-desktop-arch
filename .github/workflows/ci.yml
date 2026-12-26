@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and validate package
+    runs-on: sengi-basic-4-ubuntu-2404
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Fetch upstream source
+        run: ./scripts/fetch-source.sh
+
+      - name: Build and validate in Arch Linux container
+        run: ./scripts/run-arch-ci.sh
+
+      - name: Check .SRCINFO is in sync
+        run: git diff --exit-code -- .SRCINFO
