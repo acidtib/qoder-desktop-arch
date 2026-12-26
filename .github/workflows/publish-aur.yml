@@ -1,0 +1,64 @@
+name: Publish to AUR
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - PKGBUILD
+      - .SRCINFO
+      - LICENSE.qoder
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Prepare commit without pushing to AUR
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-aur
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Sync package to AUR
+    if: github.event_name == 'workflow_dispatch' || vars.AUR_PUBLISH_ENABLED == 'true'
+    runs-on: sengi-basic-2-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Publish to AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_GIT_NAME: acidtib
+          AUR_GIT_EMAIL: acidtib@proton.me
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          if [[ -z "${AUR_SSH_PRIVATE_KEY}" ]]; then
+            echo "error: AUR_SSH_PRIVATE_KEY secret is not configured" >&2
+            exit 1
+          fi
+
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf "$ssh_dir"' EXIT
+          chmod 700 "$ssh_dir"
+
+          umask 077
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" | tr -d '\r' > "$ssh_dir/id_aur"
+
+          # Pinned official Ed25519 host key for aur.archlinux.org
+          # Fingerprint: SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4
+          printf '%s\n' \
+            'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' \
+            > "$ssh_dir/known_hosts"
+
+          export GIT_SSH_COMMAND="ssh -i ${ssh_dir}/id_aur -o BatchMode=yes -o IdentitiesOnly=yes -o UserKnownHostsFile=${ssh_dir}/known_hosts -o StrictHostKeyChecking=yes"
+
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            ./scripts/publish-aur.sh --dry-run
+          else
+            ./scripts/publish-aur.sh
+          fi

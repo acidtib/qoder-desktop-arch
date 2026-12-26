@@ -1,5 +1,5 @@
 pkgbase = qoder-desktop
-	pkgdesc = Agent workbench for human and AI software teams
+	pkgdesc = Agent workbench for human and AI software teams (official bundled binary)
 	pkgver = 0.6.12
 	pkgrel = 1
 	url = https://qoder.com/
