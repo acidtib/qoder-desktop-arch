@@ -19,14 +19,13 @@ This package uses a separate name and declares the conflicts itself.
 
 Version and checksums are in `PKGBUILD`.
 
-## Build
+## Install
 
 ```bash
 sudo pacman -S --needed base-devel
 git clone https://github.com/acidtib/qoder-desktop-arch.git
 cd qoder-desktop-arch
-makepkg -s
-sudo pacman -U qoder-desktop-*.pkg.tar.zst
+makepkg -si
 ```
 
 Remove an old debtap package first if it is still installed:
@@ -66,6 +65,10 @@ Workflows use Sengi runners (Basic).
   `archlinux:base-devel` container, then opens a pull request. A rebuilt deb
   with the same version is detected by ETag and bumps `pkgrel` instead.
 - `ci.yml` builds and validates on push and pull request.
+- `publish-aur.yml` pushes `PKGBUILD`, `.SRCINFO`, and `LICENSE.qoder` to the
+  `qoder-desktop` AUR repository on pushes to `main` when the
+  `AUR_PUBLISH_ENABLED` repository variable is set to `true` (requires the
+  `AUR_SSH_PRIVATE_KEY` secret; also runnable via `workflow_dispatch`).
 
 Scripts:
 
@@ -74,6 +77,7 @@ Scripts:
 - `scripts/update-pkgbuild.sh <version>` downloads that version and updates PKGBUILD
   (same version with new bytes bumps `pkgrel`)
 - `scripts/run-arch-ci.sh` builds and validates in a clean Arch container
+- `scripts/publish-aur.sh [--dry-run]` syncs the packaging files to the AUR repository
 
 Local update:
 
