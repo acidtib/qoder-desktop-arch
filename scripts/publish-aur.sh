@@ -34,9 +34,9 @@ for f in "${aur_files[@]}"; do
   fi
 done
 
-if ! grep -qx "pkgbase = ${pkgname}" .SRCINFO \
-  || ! grep -qx $'\t'"pkgver = ${pkgver}" .SRCINFO \
-  || ! grep -qx $'\t'"pkgrel = ${pkgrel}" .SRCINFO; then
+if ! grep -Fqx "pkgbase = ${pkgname}" .SRCINFO \
+  || ! grep -Fqx $'\t'"pkgver = ${pkgver}" .SRCINFO \
+  || ! grep -Fqx $'\t'"pkgrel = ${pkgrel}" .SRCINFO; then
   echo "error: .SRCINFO metadata does not match PKGBUILD (${pkgname} ${pkgver}-${pkgrel})" >&2
   exit 1
 fi
