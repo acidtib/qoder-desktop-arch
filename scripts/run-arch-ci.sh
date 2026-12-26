@@ -16,7 +16,7 @@ fi
 
 engine_args=()
 if [[ "$CONTAINER_ENGINE" == podman && "$(id -u)" -ne 0 ]]; then
-  engine_args+=(--userns=keep-id)
+  engine_args+=(--userns=keep-id --user 0:0)
 fi
 
 echo "==> Using ${CONTAINER_ENGINE} with archlinux:base-devel"

@@ -5,12 +5,13 @@ cd "$(dirname "$0")/.."
 
 pkgname="$(sed -nE 's/^pkgname=(.*)$/\1/p' PKGBUILD | head -n1)"
 pkgver="$(sed -nE 's/^pkgver=(.*)$/\1/p' PKGBUILD | head -n1)"
-if [[ -z "$pkgname" || -z "$pkgver" ]]; then
-  echo "error: could not read pkgname/pkgver from PKGBUILD" >&2
+pkgrel="$(sed -nE 's/^pkgrel=(.*)$/\1/p' PKGBUILD | head -n1)"
+if [[ -z "$pkgname" || -z "$pkgver" || -z "$pkgrel" ]]; then
+  echo "error: could not read pkgname/pkgver/pkgrel from PKGBUILD" >&2
   exit 1
 fi
 
-deb="${pkgname}-${pkgver}-amd64.deb"
+deb="${pkgname}-${pkgver}-${pkgrel}-amd64.deb"
 
 expected="$(python3 - <<'PY'
 import re

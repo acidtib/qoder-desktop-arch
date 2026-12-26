@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 pkgname="$(sed -nE 's/^pkgname=(.*)$/\1/p' PKGBUILD | head -n1)"
 pkgver="$(sed -nE 's/^pkgver=(.*)$/\1/p' PKGBUILD | head -n1)"
 pkgrel="$(sed -nE 's/^pkgrel=(.*)$/\1/p' PKGBUILD | head -n1)"
-deb="${pkgname}-${pkgver}-amd64.deb"
+deb="${pkgname}-${pkgver}-${pkgrel}-amd64.deb"
 
 if [[ ! -f "$deb" ]]; then
   echo "error: ${deb} missing, run scripts/fetch-source.sh first" >&2
@@ -41,7 +41,7 @@ list="$(mktemp)"
 trap 'rm -f "$list"' EXIT
 bsdtar -tvf "$pkgfile" > "$list"
 
-if awk '$1 ~ /^[-d]/ && (substr($1,6,1)=="w" || substr($1,9,1)=="w") {found=1} END {exit !found}' "$list"; then
+if awk '$1 ~ /^[-d]/ && (substr($1,6,1)=="w" || substr($1,9,1)=="w") {print > "/dev/stderr"; found=1} END {exit !found}' "$list"; then
   echo "error: package has group/other-writable files" >&2
   exit 1
 fi

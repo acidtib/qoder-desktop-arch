@@ -79,12 +79,10 @@ while off + 60 <= len(data):
                     break
         if control is None:
             sys.exit("error: no control file")
-        m = re.search(r"^Version:\s*(\S+)", control, re.M)
+        m = re.search(r"^Version:\s*(?:[0-9]+:)?([^\s-]+)", control, re.M)
         if not m:
             sys.exit("error: no Version in control")
-        version = re.sub(r"^[0-9]+:", "", m.group(1))
-        if "-" in version:
-            version = version.rsplit("-", 1)[0]
+        version = m.group(1)
         print(version)
         sys.exit(0)
     off = end + (size % 2)
@@ -93,21 +91,49 @@ sys.exit("error: no control archive in package")
 PY
 )"
 
+if [[ ! "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.+][0-9A-Za-z.+]+)?$ ]]; then
+  echo "error: unexpected upstream version: ${latest}" >&2
+  exit 1
+fi
+
+cmp="$(python3 - "$latest" "$current" <<'PY'
+import re
+import sys
+
+def parse(v):
+    parts = []
+    for seg in re.split(r"[.+]", v):
+        for tok in re.findall(r"\d+|[A-Za-z]+", seg):
+            if tok.isdigit():
+                parts.append((1, int(tok)))
+            else:
+                parts.append((0, tok))
+    return parts
+
+a, b = parse(sys.argv[1]), parse(sys.argv[2])
+print(1 if a > b else (-1 if a < b else 0))
+PY
+)"
+
 change_type="none"
 update_available="false"
+versioned_etag=""
 
-if [[ "$latest" != "$current" ]]; then
+if [[ "$cmp" -eq 1 ]]; then
   change_type="version"
   update_available="true"
+elif [[ "$cmp" -eq -1 ]]; then
+  echo "warning: upstream version ${latest} is older than PKGBUILD ${current}; ignoring downgrade" >&2
 elif [[ -z "$local_deb" ]]; then
-  if [[ -z "$pinned_etag" ]] && [[ -n "$latest_etag" ]]; then
-    pinned_etag="$(curl -fsSIL --retry 3 --retry-delay 2 --connect-timeout 30 \
-      "${RELEASES_URL}/${current}/Qoder-linux-amd64.deb" 2>/dev/null \
-      | awk 'tolower($1)=="etag:" {gsub(/["\r]/, "", $2); etag=$2} END {print etag}' || true)"
+  versioned_etag="$(curl -fsSIL --retry 3 --retry-delay 2 --connect-timeout 30 \
+    "${RELEASES_URL}/${current}/Qoder-linux-amd64.deb" 2>/dev/null \
+    | awk 'tolower($1)=="etag:" {gsub(/["\r]/, "", $2); etag=$2} END {print etag}' || true)"
+  if [[ -n "$latest_etag" && -n "$versioned_etag" && "$latest_etag" != "$versioned_etag" ]]; then
+    echo "note: /latest/ ETag (${latest_etag}) differs from /${current}/ ETag (${versioned_etag})" >&2
   fi
-  if [[ -z "$pinned_etag" || -z "$latest_etag" ]]; then
+  if [[ -z "$pinned_etag" || -z "$versioned_etag" ]]; then
     echo "warning: ETag missing, cannot check for same-version rebuild" >&2
-  elif [[ "$latest_etag" != "$pinned_etag" ]]; then
+  elif [[ "$versioned_etag" != "$pinned_etag" ]]; then
     change_type="repackage"
     update_available="true"
   fi
@@ -115,9 +141,9 @@ fi
 
 echo "PKGBUILD version: ${current}-${current_pkgrel}"
 echo "Upstream version: ${latest}"
-if [[ "$latest" == "$current" && -z "$local_deb" ]]; then
+if [[ "$cmp" -eq 0 && -z "$local_deb" ]]; then
   echo "Pinned ETag: ${pinned_etag:-unknown}"
-  echo "Latest ETag: ${latest_etag:-unknown}"
+  echo "Versioned ETag: ${versioned_etag:-unknown}"
 fi
 
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then

@@ -10,40 +10,49 @@ if [[ $# -ne 1 ]]; then
 fi
 
 version="$1"
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.-]+)?$ ]]; then
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.+][0-9A-Za-z.+]+)?$ ]]; then
   echo "error: bad version: ${version}" >&2
   exit 64
 fi
 
 pkgname="$(sed -nE 's/^pkgname=(.*)$/\1/p' PKGBUILD | head -n1)"
 current="$(sed -nE 's/^pkgver=(.*)$/\1/p' PKGBUILD | head -n1)"
-if [[ -z "$pkgname" || -z "$current" ]]; then
-  echo "error: could not read pkgname/pkgver from PKGBUILD" >&2
+current_pkgrel="$(sed -nE 's/^pkgrel=(.*)$/\1/p' PKGBUILD | head -n1)"
+if [[ -z "$pkgname" || -z "$current" || -z "$current_pkgrel" ]]; then
+  echo "error: could not read pkgname/pkgver/pkgrel from PKGBUILD" >&2
   exit 1
 fi
 
 RELEASES_URL="${QODER_RELEASES_URL:-https://download.qoder.com/qoder-app/releases}"
-if [[ "$version" == "$current" ]]; then
-  url="${QODER_LATEST_URL:-${RELEASES_URL}/latest/Qoder-linux-amd64.deb}"
+url="${RELEASES_URL}/${version}/Qoder-linux-amd64.deb"
+
+if [[ "$version" == "$current" && "$current_pkgrel" =~ ^[0-9]+$ ]]; then
+  next_pkgrel=$((current_pkgrel + 1))
 else
-  url="${RELEASES_URL}/${version}/Qoder-linux-amd64.deb"
+  next_pkgrel=1
 fi
 
-deb="${pkgname}-${version}-amd64.deb"
+deb="${pkgname}-${version}-${next_pkgrel}-amd64.deb"
 rm -f "$deb"
-sha="$(scripts/fetch-deb.sh "$version" "$deb" "$url")"
 
-etag="$(curl -fsSIL --retry 3 --retry-delay 2 --connect-timeout 30 "$url" 2>/dev/null \
-  | awk 'tolower($1)=="etag:" {gsub(/["\r]/, "", $2); etag=$2} END {print etag}' || true)"
+headers="$(mktemp)"
+trap 'rm -f "$headers"' EXIT
+sha="$(scripts/fetch-deb.sh "$version" "$deb" "$url" "$headers")"
+
+etag="$(awk 'tolower($1)=="etag:" {gsub(/["\r]/, "", $2); etag=$2} END {print etag}' "$headers")"
 if [[ -z "$etag" ]]; then
   echo "warning: no ETag from ${url}" >&2
+elif [[ ! "$etag" =~ ^[A-Za-z0-9._:/-]+$ ]]; then
+  echo "warning: ignoring unexpected ETag value from ${url}" >&2
+  etag=""
 fi
 
-python3 - "$version" "$sha" "$etag" <<'PY'
+python3 - "$version" "$sha" "$etag" "$deb" <<'PY'
+import os
 import re
 import sys
 
-version, sha, etag = sys.argv[1], sys.argv[2], sys.argv[3]
+version, sha, etag, deb_path = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 path = "PKGBUILD"
 text = open(path, encoding="utf-8").read()
 
@@ -75,15 +84,17 @@ old_sum = sums[index].group(0).strip().strip("'\"")
 
 if version == pkgver:
     if sha == old_sum:
+        if os.path.exists(deb_path):
+            os.unlink(deb_path)
         print(f"No change: already at {pkgver}-{pkgrel} with the same checksum")
         sys.exit(0)
     new_pkgrel = str(int(pkgrel) + 1) if pkgrel.isdigit() else "1"
-    text, n = re.subn(r"^pkgrel=.*$", f"pkgrel={new_pkgrel}", text, count=1, flags=re.M)
+    text, n = re.subn(r"^pkgrel=.*$", lambda _: f"pkgrel={new_pkgrel}", text, count=1, flags=re.M)
     if n != 1:
         sys.exit("error: pkgrel line not found")
     message = f"Same upstream version {pkgver}, bumping pkgrel {pkgrel} -> {new_pkgrel}"
 else:
-    text, n = re.subn(r"^pkgver=.*$", f"pkgver={version}", text, count=1, flags=re.M)
+    text, n = re.subn(r"^pkgver=.*$", lambda _: f"pkgver={version}", text, count=1, flags=re.M)
     if n != 1:
         sys.exit("error: pkgver line not found")
     text, n = re.subn(r"^pkgrel=.*$", "pkgrel=1", text, count=1, flags=re.M)
@@ -101,10 +112,9 @@ block = sum_m.group(1)
 block = block[:sums[index].start()] + new_entry + block[sums[index].end():]
 text = text[:sum_m.start(1)] + block + text[sum_m.end(1):]
 
-if etag:
-    text, n = re.subn(r"^_deb_etag=.*$", f"_deb_etag='{etag}'", text, count=1, flags=re.M)
-    if n != 1:
-        sys.exit("error: _deb_etag line not found in PKGBUILD")
+text, n = re.subn(r"^_deb_etag=.*$", lambda _: f"_deb_etag='{etag}'", text, count=1, flags=re.M)
+if n != 1:
+    sys.exit("error: _deb_etag line not found in PKGBUILD")
 
 open(path, "w", encoding="utf-8").write(text)
 print(message)

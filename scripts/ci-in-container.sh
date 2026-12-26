@@ -19,7 +19,9 @@ echo "==> Building package"
 su builder -s /bin/bash -c "cd '$REPO_DIR' && HOME=/home/builder bash scripts/build-package.sh"
 
 pkgname="$(sed -nE 's/^pkgname=(.*)$/\1/p' "$REPO_DIR/PKGBUILD" | head -n1)"
-pkgfile="$(ls -t "$REPO_DIR/${pkgname}-"*.pkg.tar.zst 2>/dev/null | head -n1 || true)"
+pkgver="$(sed -nE 's/^pkgver=(.*)$/\1/p' "$REPO_DIR/PKGBUILD" | head -n1)"
+pkgrel="$(sed -nE 's/^pkgrel=(.*)$/\1/p' "$REPO_DIR/PKGBUILD" | head -n1)"
+pkgfile="$(ls -t "$REPO_DIR/${pkgname}-${pkgver}-${pkgrel}-"*.pkg.tar.zst 2>/dev/null | head -n1 || true)"
 if [[ -z "$pkgfile" ]]; then
   echo "error: no built package" >&2
   exit 1
