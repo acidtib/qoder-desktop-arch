@@ -1,6 +1,6 @@
 pkgbase = qoder-desktop
 	pkgdesc = Agent workbench for human and AI software teams (official bundled binary)
-	pkgver = 0.6.12
+	pkgver = 0.6.13
 	pkgrel = 1
 	url = https://qoder.com/
 	arch = x86_64
@@ -42,13 +42,13 @@ pkgbase = qoder-desktop
 	conflicts = qoder
 	conflicts = qoder-bin
 	conflicts = qoder-agent
-	noextract = qoder-desktop-0.6.12-1-amd64.deb
+	noextract = qoder-desktop-0.6.13-1-amd64.deb
 	options = !strip
 	options = !debug
 	options = !emptydirs
 	source = LICENSE.qoder
-	source = qoder-desktop-0.6.12-1-amd64.deb::https://download.qoder.com/qoder-app/releases/0.6.12/Qoder-linux-amd64.deb
+	source = qoder-desktop-0.6.13-1-amd64.deb::https://download.qoder.com/qoder-app/releases/0.6.13/Qoder-linux-amd64.deb
 	sha256sums = d185526b26c5dd44e1e9cb9338d103ef41ecb23d69dda8fddd7b41a04200a3cd
-	sha256sums = b76701ee605cf56cc6cbfcd712c8ee3864eb1f44bdda2f399a1751af0f0d22a6
+	sha256sums = 105052f7093e223cde1c77e349f760e2c7ca461418d742e3e380009db5724379
 
 pkgname = qoder-desktop
