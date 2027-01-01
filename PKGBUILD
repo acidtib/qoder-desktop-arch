@@ -2,7 +2,7 @@
 
 pkgname=qoder-desktop
 _pkgname=Qoder
-pkgver=0.6.12
+pkgver=0.6.14
 pkgrel=1
 pkgdesc='Agent workbench for human and AI software teams (official bundled binary)'
 arch=('x86_64')
@@ -60,10 +60,10 @@ source=(
 noextract=("${pkgname}-${pkgver}-${pkgrel}-amd64.deb")
 sha256sums=(
   'd185526b26c5dd44e1e9cb9338d103ef41ecb23d69dda8fddd7b41a04200a3cd'
-  'b76701ee605cf56cc6cbfcd712c8ee3864eb1f44bdda2f399a1751af0f0d22a6'
+  '43f2a3231b2cad6d899e8a7cff5af573186977c09ee79f7b7be6c4bca8f66beb'
 )
 # ETag of the pinned deb, used to detect same-version rebuilds.
-_deb_etag='2937DCA064E8EA2DE6887E2C24530F04'
+_deb_etag='008661158FA5829DF03972ABAB6A3621'
 
 prepare() {
   local _extract="${srcdir}/extract"
